@@ -43,6 +43,23 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
 
+    # Set up Docker Buildx has the runner's Docker daemon pull the builder
+    # image, moby/buildkit, from Docker Hub, which rate-limits anonymous pulls
+    # from shared runners. On 2026-12-16 it refused that pull for hours. Give
+    # the daemon Google's mirror of Docker Hub: it tries the mirror first and
+    # Docker Hub when the mirror does not hold the image.
+    - name: Give the Docker daemon Google's mirror of Docker Hub
+      shell: bash
+      run: |
+        conf=/etc/docker/daemon.json
+        current='{}'
+        if [[ -s "$conf" ]]; then
+          current=$(sudo cat "$conf")
+        fi
+        jq '."registry-mirrors" = ["https://mirror.gcr.io"]' <<< "$current" | sudo tee "$conf" > /dev/null
+        sudo systemctl restart docker
+        docker info --format '{{ .RegistryConfig.Mirrors }}'
+
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
 
